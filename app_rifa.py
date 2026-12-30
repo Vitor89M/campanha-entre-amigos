@@ -75,7 +75,7 @@ SUPABASE_URL = get_secret("SUPABASE_URL")
 SUPABASE_KEY = get_secret("SUPABASE_SERVICE_ROLE_KEY")
 MP_ACCESS_TOKEN = get_secret("MP_ACCESS_TOKEN")
 
-BANNER_PATH = Path(__file__).resolve().parent / "banner_campanha.jpg"
+BANNER_PATH = Path(__file__).resolve().parent / "banner-moto.jpeg"
 
 RIFA_CONFIG = {
     "titulo": "⚡ Campanha Entre Amigos - R$ 500,00 em Prêmios",
