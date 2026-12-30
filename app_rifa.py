@@ -10,7 +10,7 @@ from supabase import create_client
 # ==============================================================================
 # CONFIGURAÇÃO DA PÁGINA (VISUAL LIMPO PARA CELULAR E COMPUTADOR)
 # ==============================================================================
-st.set_page_config(page_title="Campanha Rápida", page_icon="🎟️", layout="centered")
+st.set_page_config(page_title="Campanha Entre Amigos", page_icon="⚡", layout="centered")
 
 st.markdown(
     """
@@ -78,29 +78,25 @@ MP_ACCESS_TOKEN = get_secret("MP_ACCESS_TOKEN")
 BANNER_PATH = Path(__file__).resolve().parent / "banner_campanha.jpg"
 
 RIFA_CONFIG = {
-    "titulo": "🏆 Campanha Oficial - Prêmio de R$ 750,00 no Pix",
+    "titulo": "⚡ Campanha Entre Amigos - R$ 500,00 em Prêmios",
     "descricao": (
-        "Esta campanha entre amigos foi criada para me ajudar a complementar o valor "
-        "de custo de uma bicicleta elétrica, que vou usar para fazer entregas como "
-        "complemento de renda. Escolha seus números favoritos, aproveite os combos "
-        "com desconto, preencha seus dados e gere o Pix na hora. Como agradecimento "
-        "a todos que participarem, faremos o sorteio de R$ 750,00 no Pix assim que "
-        "todos os 200 números forem preenchidos (a data e o horário serão divulgados "
-        "previamente no grupo/redes sociais)."
+        "Esta campanha entre amigos tem como meta arrecadar R$ 1.000,00 (100 números a R$ 10,00 cada): "
+        "R$ 500,00 serão pagos integralmente em prêmios (1º R$ 50,00 | 2º R$ 150,00 | 3º R$ 300,00) e "
+        "os outros R$ 500,00 vão se somar à parte do meu salário e aos ganhos que já estou juntando "
+        "com as entregas do Envio Extra para comprar ou alugar uma moto elétrica (como a Vammo) para "
+        "o trabalho no dia a dia. O sorteio será realizado assim que os 100 números forem preenchidos."
     ),
     "regras": (
-        "1. 1 número = R$ 15,00 | Combo 2 números = R$ 28,00 | Combo 4 números = R$ 55,00.\n"
-        "2. Os combos são aplicados automaticamente na soma do carrinho.\n"
-        "3. A reserva via Pix tem validade de 15 minutos; após esse prazo, números não pagos voltam a ficar livres.\n"
-        "4. Informe um telefone com WhatsApp e e-mail válidos para conferência.\n"
-        "5. O sorteio será realizado conforme a data/critério divulgado pelo organizador."
+        "1. **Valor fixo:** 100 números (001 a 100) no valor de **R$ 10,00** cada.\n"
+        "2. **Premiação:** 1º sorteado **R$ 50,00** | 2º sorteado **R$ 150,00** | 3º sorteado **R$ 300,00** (3 números distintos).\n"
+        "3. **Destinação:** 50% (R$ 500,00) para os prêmios e 50% (R$ 500,00) para o fundo da moto elétrica, somado ao salário e às entregas do Envio Extra.\n"
+        "4. **Reserva via Pix:** O QR Code do Mercado Pago vale por **15 minutos**; após esse prazo, números não pagos voltam a ficar livres.\n"
+        "5. **Contato e transparência:** Informe um WhatsApp e e-mail válidos. Os prêmios serão pagos via Pix em até 24h após o sorteio, com divulgação dos comprovantes."
     ),
-    "valor_cota": 15.00,
-    "valor_combo_2": 28.00,
-    "valor_combo_4": 55.00,
-    "valor_premio": 750.00,
-    "meta_liquida": 2000.00,
-    "total_numeros": 200,
+    "valor_cota": 10.00,
+    "valor_premio": 500.00,
+    "meta_liquida": 500.00,
+    "total_numeros": 100,
     "colunas": 5,
     "minutos_reserva": 15,
 }
@@ -120,58 +116,19 @@ sb = get_supabase()
 # FUNÇÕES DE CÁLCULO, BANCO (SUPABASE) E MERCADO PAGO
 # ==============================================================================
 def calcular_valor_combos(qtd: int) -> dict:
-    """Calcula o total priorizando pacotes de 4 (R$ 55), 2 (R$ 28) e avulsos (R$ 15)."""
+    """Calcula o total da reserva com valor fixo de R$ 10,00 por número."""
     if qtd <= 0:
         return {
             "qtd": 0,
-            "combos_4": 0,
-            "combos_2": 0,
-            "avulsos": 0,
             "valor_total": 0.0,
-            "economia": 0.0,
             "resumo_partes": [],
-            "codigo_combo": "nenhum",
         }
 
-    combos_4, resto_4 = divmod(qtd, 4)
-    combos_2, avulsos = divmod(resto_4, 2)
-
-    valor_total = round(
-        combos_4 * RIFA_CONFIG["valor_combo_4"]
-        + combos_2 * RIFA_CONFIG["valor_combo_2"]
-        + avulsos * RIFA_CONFIG["valor_cota"],
-        2,
-    )
-    valor_sem_desconto = round(qtd * RIFA_CONFIG["valor_cota"], 2)
-    economia = round(max(0.0, valor_sem_desconto - valor_total), 2)
-
-    resumo_partes = []
-    if combos_4:
-        resumo_partes.append(f"{combos_4}x combo de 4 (R$ {combos_4 * RIFA_CONFIG['valor_combo_4']:.2f})")
-    if combos_2:
-        resumo_partes.append(f"{combos_2}x combo de 2 (R$ {combos_2 * RIFA_CONFIG['valor_combo_2']:.2f})")
-    if avulsos:
-        resumo_partes.append(f"{avulsos}x avulso (R$ {avulsos * RIFA_CONFIG['valor_cota']:.2f})")
-
-    tipos_usados = sum([bool(combos_4), bool(combos_2), bool(avulsos)])
-    if tipos_usados > 1:
-        codigo_combo = "misto"
-    elif combos_4:
-        codigo_combo = "combo_4"
-    elif combos_2:
-        codigo_combo = "combo_2"
-    else:
-        codigo_combo = "avulso"
-
+    valor_total = round(qtd * RIFA_CONFIG["valor_cota"], 2)
     return {
         "qtd": qtd,
-        "combos_4": combos_4,
-        "combos_2": combos_2,
-        "avulsos": avulsos,
         "valor_total": valor_total,
-        "economia": economia,
-        "resumo_partes": resumo_partes,
-        "codigo_combo": codigo_combo,
+        "resumo_partes": [f"{qtd}x número(s) a R$ {RIFA_CONFIG['valor_cota']:.2f}"],
     }
 
 
@@ -192,12 +149,15 @@ def buscar_reservas() -> list[dict]:
 def resumir_campanha(reservas: list[dict]) -> dict:
     """Mapeia os números ocupados e consolida totais."""
     ocupados = {}
+    pagos = 0
     for row in reservas:
         num = int(row["numero"])
         status = str(row.get("status", "")).lower()
         ocupados[num] = status
+        if status == "pago":
+            pagos += 1
 
-    return {"ocupados": ocupados}
+    return {"ocupados": ocupados, "pagos": pagos, "reservados": len(ocupados)}
 
 
 def criar_pix_mercado_pago(numeros: list[int], nome: str, telefone: str, email: str, valor_total: float) -> dict:
@@ -215,7 +175,7 @@ def criar_pix_mercado_pago(numeros: list[int], nome: str, telefone: str, email: 
     }
     payload = {
         "transaction_amount": round(float(valor_total), 2),
-        "description": f"Rifa - Números: {', '.join(f'{n:03d}' for n in sorted(numeros))}",
+        "description": f"Campanha Moto Elétrica - Números: {', '.join(f'{n:03d}' for n in sorted(numeros))}",
         "payment_method_id": "pix",
         "payer": {
             "email": email.strip(),
@@ -298,7 +258,6 @@ def reservar_numeros_e_gerar_pix(numeros: list[int], nome: str, telefone: str, e
         "payment_id": pix["payment_id"],
         "numeros": numeros_ordenados,
         "valor_total": valor_total,
-        "economia": calculo["economia"],
         "detalhe_combos": " + ".join(calculo["resumo_partes"]),
         "qr_code": pix["qr_code"],
         "qr_code_base64": pix["qr_code_base64"],
@@ -324,7 +283,7 @@ if BANNER_PATH.exists():
 st.title(RIFA_CONFIG["titulo"])
 st.write(RIFA_CONFIG["descricao"])
 
-with st.expander("📜 Regras e Combos da Campanha", expanded=True):
+with st.expander("📜 Regras e Destinação da Campanha", expanded=True):
     st.markdown(RIFA_CONFIG["regras"].replace("\n", "  \n"))
 
 
@@ -338,7 +297,7 @@ if not SUPABASE_URL or not SUPABASE_KEY or not MP_ACCESS_TOKEN:
     )
 
 conexao_ok = False
-resumo_campanha = {"ocupados": {}}
+resumo_campanha = {"ocupados": {}, "pagos": 0, "reservados": 0}
 
 if sb:
     try:
@@ -361,6 +320,12 @@ if not conexao_ok:
     st.stop()
 
 ocupados = resumo_campanha["ocupados"]
+progresso = min(1.0, resumo_campanha["pagos"] / RIFA_CONFIG["total_numeros"])
+
+st.progress(
+    progresso,
+    text=f"Progresso: {resumo_campanha['pagos']} / {RIFA_CONFIG['total_numeros']} números pagos",
+)
 
 # Remove da seleção local algum número que acabou de ser ocupado por outra pessoa
 st.session_state.selecionados = [n for n in st.session_state.selecionados if n not in ocupados]
@@ -378,7 +343,7 @@ email = st.text_input("E-mail", placeholder="Ex: carlos@email.com")
 st.divider()
 
 # ==============================================================================
-# 2. GRADE DE NÚMEROS (001 A 200)
+# 2. GRADE DE NÚMEROS (001 A 100)
 # ==============================================================================
 st.subheader("2. Escolha seu(s) número(s)")
 
@@ -413,19 +378,14 @@ st.subheader("3. Resumo e Pagamento Pix")
 
 if qtd_selecionados > 0:
     numeros_fmt = ", ".join(f"{n:03d}" for n in sorted(st.session_state.selecionados))
-    detalhe_combos = " + ".join(calculo_atual["resumo_partes"])
-    linha_economia = (
-        f"  \n🎉 **Economia no combo:** R$ {calculo_atual['economia']:.2f}"
-        if calculo_atual["economia"] > 0
-        else ""
-    )
+    detalhe = " + ".join(calculo_atual["resumo_partes"])
     st.info(
         f"**Números escolhidos ({qtd_selecionados}):** {numeros_fmt}  \n"
-        f"**Composição:** {detalhe_combos}  \n"
-        f"**Valor total:** **R$ {soma_total:.2f}**{linha_economia}"
+        f"**Cálculo:** {detalhe}  \n"
+        f"**Valor total:** **R$ {soma_total:.2f}**"
     )
 else:
-    st.caption("Selecione um ou mais números verdes acima (1 por R$ 15, 2 por R$ 28 ou 4 por R$ 55).")
+    st.caption("Selecione um ou mais números verdes acima (R$ 10,00 cada).")
 
 if st.button("💠 Gerar QR Code Pix Mercado Pago", type="primary", disabled=(qtd_selecionados == 0)):
     if not nome.strip() or not telefone.strip() or not email.strip():
@@ -460,7 +420,7 @@ if st.session_state.pix_atual:
         f"Pix gerado para os números **{nums_str}** — Total: **R$ {pix['valor_total']:.2f}**"
     )
     if pix.get("detalhe_combos"):
-        st.caption(f"Composição: {pix['detalhe_combos']}")
+        st.caption(f"Cálculo: {pix['detalhe_combos']}")
 
     st.image(base64.b64decode(pix["qr_code_base64"]), caption="Escaneie o QR Code no app do seu banco", width=240)
 
